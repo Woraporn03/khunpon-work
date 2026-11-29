@@ -20,7 +20,7 @@ button.s{min-height:34px;font-size:14px;padding:0 10px}
 label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
 input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#101010;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:8px 10px}
 textarea{min-height:80px}input[type=checkbox]{width:22px;min-height:22px;vertical-align:middle;margin-right:6px}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}.g2>div{min-width:0}input,select{max-width:100%;min-width:0;box-sizing:border-box}
 .mut{color:var(--mut)}.sm{font-size:14px}.red{color:var(--red)}
 .msg{padding:12px 14px;border-radius:10px;margin:12px 0;font-size:15px}.msg.ok{background:#2a2418;border-left:3px solid var(--gold)}.msg.err{background:#2a1418;border-left:3px solid var(--red)}.msg:empty{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}th{color:var(--mut);font-weight:500;font-size:13px}
@@ -75,14 +75,14 @@ function doCheck(type){
 function vLeave(a){
   a.innerHTML=`<div class="card"><form id="f"><label>ประเภทการลา</label><select name="type">${ME.types.map(t=>`<option value="${t.k}">${esc(t.n)}</option>`).join('')}</select>
   <div class="g2"><div><label>ตั้งแต่</label><input type="date" name="from" required></div><div><label>ถึง</label><input type="date" name="to"></div></div>
-  <div class="g2"><div><label>ครึ่งวัน (ลาวันเดียว)</label><select name="half"><option value="">เต็มวัน</option><option value="am">ครึ่งเช้า</option><option value="pm">ครึ่งบ่าย</option></select></div><div><label>จำนวนวันทำงาน</label><input type="number" name="days" step="0.5" min="0.5" required inputmode="decimal"></div></div>
-  <p class="sm mut">ระบบนับวันตามปฏิทินให้ก่อน — หักวันหยุดประจำสัปดาห์ของคุณออกด้วย</p>
+  <div class="g2"><div><label>ครึ่งวัน (ลาวันเดียว)</label><select name="half"><option value="">เต็มวัน</option><option value="am">ครึ่งเช้า</option><option value="pm">ครึ่งบ่าย</option></select></div><div><label>จำนวนวันลา</label><div id="ld" style="padding:12px 0;font-weight:600">—</div></div></div>
+  <p class="sm mut">ระบบนับให้อัตโนมัติ ไม่นับวันหยุดของคุณ</p>
   <label>เหตุผล</label><input name="reason" required maxlength="300"><label>เอกสารประกอบ (ถ้ามี เช่น ใบรับรองแพทย์)</label><input name="docs" maxlength="200">
   <div class="msg" id="m"></div><button class="p" style="width:100%;margin-top:6px">ส่งคำขอลา</button></form></div>`;
-  const f=$('#f');let touched=false;const auto=()=>{const o=Object.fromEntries(new FormData(f));if(o.to&&o.to!==o.from)f.half.value='';if(!touched&&o.from){const t=o.to||o.from;f.days.value=f.half.value?0.5:Math.max(1,Math.round((new Date(t)-new Date(o.from))/864e5)+1)}};
-  f.addEventListener('input',e=>{if(e.target.name==='days')touched=true;auto()});f.addEventListener('change',auto);
+  const f=$('#f');let seq=0;const auto=async()=>{const o=Object.fromEntries(new FormData(f));if(o.to&&o.to!==o.from)f.half.value='';const ld=$('#ld');if(!o.from){ld.textContent='—';return}const q=++seq;ld.textContent='กำลังนับ…';const r=await call('ldays',{from:o.from,to:o.to||o.from,half:f.half.value}).catch(()=>({ok:false}));if(q!==seq)return;ld.textContent=r.ok?r.days+' วัน'+(r.off?' (ไม่นับวันหยุด '+r.off+' วัน)':''):'—'};
+  f.addEventListener('change',auto);
   f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const o=Object.fromEntries(new FormData(f));o.to=o.to||o.from;const r=await call('leave',o).catch(()=>({ok:false,error:'เชื่อมต่อไม่สำเร็จ'}));busy=false;
-    msg($('#m'),r.ok?r.msg+(r.warnings&&r.warnings.length?'\nหมายเหตุ: '+r.warnings.join(' · '):''):r.error,r.ok);if(r.ok){f.reset();touched=false;ME=await call('me')}}}
+    msg($('#m'),r.ok?r.msg+(r.warnings&&r.warnings.length?'\nหมายเหตุ: '+r.warnings.join(' · '):''):r.error,r.ok);if(r.ok){f.reset();$('#ld').textContent='—';ME=await call('me')}}}
 function vFix(a){
   a.innerHTML=`<div class="card"><p class="sm mut">ใช้เมื่อลืมเช็คอิน GPS ใช้ไม่ได้ หรือเวลาไม่ถูกต้อง — ส่งให้หัวหน้าอนุมัติตามลำดับ</p><form id="f"><label>วันที่</label><input type="date" name="date" required max="${ymd(new Date())}">
   <div class="g2"><div><label>เวลาเข้าที่ถูกต้อง</label><input type="time" name="tin"></div><div><label>เวลาออกที่ถูกต้อง</label><input type="time" name="tout"></div></div>
