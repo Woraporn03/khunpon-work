@@ -86,7 +86,7 @@ function vLeave(a){
 function vFix(a){
   a.innerHTML=`<div class="card"><p class="sm mut">ใช้เมื่อลืมเช็คอิน GPS ใช้ไม่ได้ หรือเวลาไม่ถูกต้อง — ส่งให้หัวหน้าอนุมัติตามลำดับ</p><form id="f"><label>วันที่</label><input type="date" name="date" required max="${ymd(new Date())}">
   <div class="g2"><div><label>เวลาเข้าที่ถูกต้อง</label><input type="time" name="tin"></div><div><label>เวลาออกที่ถูกต้อง</label><input type="time" name="tout"></div></div>
-  <label>เหตุผล / ผู้ยืนยัน</label><input name="reason" required maxlength="300" placeholder="เช่น GPS ไม่ขึ้น พี่… เห็นว่ามาถึง 07.25"><div class="msg" id="m"></div><button class="p" style="width:100%;margin-top:6px">ส่งคำขอ</button></form></div>`;
+  <label>เหตุผล</label><input name="reason" required maxlength="300" placeholder="เช่น GPS ไม่ขึ้น / ลืมกด"><label>ผู้ยืนยัน (คนที่เห็นว่ามาถึง/กลับจริง)</label><input name="witness" required maxlength="100" placeholder="เช่น พี่ Su"><p class="sm mut">แจ้งได้เฉพาะวันนี้หรือเมื่อวาน · ไม่เกิน 2 ครั้งต่อเดือน</p><div class="msg" id="m"></div><button class="p" style="width:100%;margin-top:6px">ส่งคำขอ</button></form></div>`;
   $('#f').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const o=Object.fromEntries(new FormData(e.target));const r=await call('fix',o).catch(()=>({ok:false,error:'เชื่อมต่อไม่สำเร็จ'}));busy=false;msg($('#m'),r.ok?r.msg:r.error,r.ok);if(r.ok){e.target.reset();ME=await call('me')}}}
 function vMy(a){
   const B=ME.bal.filter(b=>['sick','biz','bizu','vac','kal','carry'].indexOf(b.k)>=0);
