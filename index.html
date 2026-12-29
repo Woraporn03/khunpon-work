@@ -28,6 +28,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;b
 nav{position:fixed;left:0;right:0;bottom:0;background:#000;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
 nav button{background:none;border:0;border-radius:0;color:var(--mut);font-size:13px;min-height:60px}nav button.on{color:var(--gold);font-weight:600;border-top:2px solid var(--gold)}
 .hide{display:none}
+.mt .ss{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:10px;margin-bottom:8px;background:#222;font-size:19px;font-weight:600}
+.mt .ss.late{background:#3a1c1c}.tg{align-self:flex-start;font-size:14px;font-weight:500;padding:2px 10px;border-radius:99px}
+.tg.wait{background:#3a3320;color:var(--gold)}.tg.no{background:#333;color:var(--mut)}.tg.ok{background:#1d3320;color:#8fd18f}.tg.late{background:#FFFF00;color:#FF0000;font-weight:700}.tg.miss{background:#3a1c1c;color:var(--red)}
+.mt .go{width:100%;min-height:72px;font-size:22px;margin-top:10px}.done{background:#1d3320;color:#8fd18f;border-radius:12px;padding:16px;text-align:center;margin-top:10px;font-size:19px;font-weight:600}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style></head><body>
 <header><b>KHUNPON WORK</b><h1 id="hello">กำลังโหลด…</h1><div class="mut sm" id="sub"></div></header>
@@ -57,19 +61,36 @@ function render(){
     <label><input type="checkbox" name="consent" required>ข้าพเจ้ารับทราบและยินยอม</label><div class="msg" id="m"></div><button class="p" style="width:100%;margin-top:8px">ส่งลงทะเบียน</button></form></div>`;
     $('#f').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));o.consent=!!o.consent;const r=await call('register',o);msg($('#m'),r.ok?r.msg:r.error,r.ok);if(r.ok)setTimeout(load,800)};return}
   $('#nav').classList.remove('hide');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
-  $('#hello').textContent='สวัสดี '+(ME.emp.nick||ME.emp.name);$('#sub').textContent=ME.emp.coName+' · '+ME.emp.id+' · กะ '+ME.emp.shift;
-  ({checkin:vCheck,leave:vLeave,ot:vOT,fix:vFix,my:vMy}[page]||vCheck)(a)}
+  $('#hello').textContent='สวัสดี '+(ME.emp.nick||ME.emp.name);$('#sub').textContent=ME.emp.coName+' · '+ME.emp.id+(ME.emp.inOnly?' · '+(ME.emp.dept||''):' · กะ '+ME.emp.shift);
+  const nf=!!ME.emp.noFix;document.querySelector('nav [data-p=fix]').classList.toggle('hide',nf);$('#nav').style.gridTemplateColumns='repeat('+(nf?4:5)+',1fr)';if(nf&&page==='fix')page='checkin';
+  ({checkin:ME.emp.inOnly?vCheckMT:vCheck,leave:vLeave,ot:vOT,fix:vFix,my:vMy}[page]||vCheck)(a)}
 function vCheck(a){
   a.innerHTML=`<div class="card"><div class="mut sm" id="date"></div><div class="clock" id="clk">--:--</div><div class="sm mut" style="margin-top:6px">${ME.site?'จุดเช็คอิน: '+esc(ME.site.name)+' · รัศมี '+ME.site.radius+' ม.':'<span class="red">ยังไม่ได้กำหนดจุดเช็คอิน — แจ้ง HR</span>'}</div>
   <div class="big"><button class="p big2" data-t="IN">เช็คอิน<br><span class="sm">เข้างาน</span></button><button class="out big2" data-t="OUT">เช็คเอาท์<br><span class="sm">ออกงาน</span></button></div><div class="msg" id="m"></div></div>
   <div class="card"><b>วันนี้</b>${ME.today.length?`<table>${ME.today.map(x=>`<tr><td>${esc(x.t)}</td><td>${x.type==='IN'?'เข้า':'ออก'}</td><td class="${x.ok?'':'red'}">${x.ok?'บันทึกแล้ว':'ไม่ผ่าน: '+esc(x.note)}</td></tr>`).join('')}</table>`:'<p class="mut sm">ยังไม่มีรายการ</p>'}</div>`;
   const tick=()=>{const d=new Date();const c=$('#clk');if(!c)return clearInterval(window._t);c.textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('#date').textContent=d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};tick();clearInterval(window._t);window._t=setInterval(tick,5000);
   a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>doCheck(b.dataset.t))}
+function vCheckMT(a){
+  const tm=v=>{const p=String(v||'').split(':');return (+p[0])*60+(+p[1])},S=(ME.sched&&ME.sched.sessions)||[],op=S.length>1?tm(S[1][0])-120:1e9;
+  const ins=ME.today.filter(x=>x.ok&&x.type==='IN').map(x=>x.t),got=[null,null];ins.forEach(t=>{const k=tm(t)>=op?1:0;if(!got[k])got[k]=t});
+  const d=new Date(),nm=d.getHours()*60+d.getMinutes(),cur=nm>=op?1:0;
+  const rowsH=S.map((x,i)=>{const t=got[i];let tag;
+    if(t){const late=tm(t)-tm(x[0]);tag=late>0?'<span class="tg late">สาย '+late+' นาที</span>':'<span class="tg ok">ตรงเวลา</span>'}
+    else if(i<cur)tag='<span class="tg miss">ไม่ได้เช็คอิน</span>';else if(i===cur)tag='<span class="tg wait">รอเช็คอิน</span>';else tag='<span class="tg no">ยังไม่ถึงเวลา</span>';
+    return '<div class="ss'+(t&&tm(t)>tm(x[0])?' late':'')+'"><span>ครั้งที่ '+(i+1)+' · '+esc(t||x[0])+'</span>'+tag+'</div>'}).join('');
+  let act;
+  if(!S.length)act='<div class="mut" style="margin:10px 0">'+(ME.sched&&ME.sched.off?'วันนี้เป็นวันหยุด':'วันนี้ไม่มีเวลาสอน')+'</div><button class="p go" data-t="IN">Check in</button>';
+  else if(got.slice(0,S.length).every(Boolean))act='<div class="done">เช็คอินครบ '+S.length+' ครั้งแล้ววันนี้</div>';
+  else if(got[cur])act='<div class="done" style="background:#2a2418;color:var(--gold)">เช็คอินครั้งที่ 1 แล้ว · ครั้งที่ 2 กดได้ตั้งแต่ '+pad(Math.floor(op/60))+':'+pad(op%60)+' น.</div>';
+  else act='<button class="p go" data-t="IN">Check in ครั้งที่ '+(cur+1)+'</button>';
+  a.innerHTML=`<div class="card mt"><div class="mut" id="date"></div><div class="clock" id="clk">--:--</div><div class="sm mut" style="margin:6px 0 12px">${ME.site?'จุดเช็คอิน: '+esc(ME.site.name)+' · รัศมี '+ME.site.radius+' ม.':'<span class="red">ยังไม่ได้กำหนดจุดเช็คอิน — แจ้ง HR</span>'}</div>${rowsH}${act}<div class="msg" id="m"></div></div>`;
+  const tick=()=>{const d=new Date();const c=$('#clk');if(!c)return clearInterval(window._t);c.textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('#date').textContent=d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};tick();clearInterval(window._t);window._t=setInterval(tick,5000);
+  a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>doCheck(b.dataset.t))}
 function doCheck(type){
   if(busy)return;const m=$('#m');if(!navigator.geolocation){msg(m,'เครื่องนี้ไม่รองรับ GPS',false);return}
   busy=true;document.querySelectorAll('[data-t]').forEach(b=>b.disabled=true);msg(m,'กำลังหาตำแหน่ง… (เปิด GPS และอนุญาตให้ LINE เข้าถึงตำแหน่ง)',true);
   navigator.geolocation.getCurrentPosition(async p=>{try{const r=await call('checkin',{type,lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy});
-      if(r.ok){msg(m,(type==='IN'?'เช็คอิน':'เช็คเอาท์')+' สำเร็จ เวลา '+r.time+' น. · ห่างจุดเช็คอิน '+r.dist+' ม.'+(r.late?'\n'+r.late:''),true);ME=await call('me');setTimeout(()=>{if(page==='checkin')render();msg($('#m'),(type==='IN'?'เช็คอิน':'เช็คเอาท์')+' สำเร็จ เวลา '+r.time+' น.'+(r.late?' · '+r.late:''),true)},50)}
+      if(r.ok){const lb=ME.emp.inOnly?'Check in':(type==='IN'?'เช็คอิน':'เช็คเอาท์');msg(m,lb+' สำเร็จ เวลา '+r.time+' น. · ห่างจุดเช็คอิน '+r.dist+' ม.'+(r.late?'\n'+r.late:''),true);ME=await call('me');setTimeout(()=>{if(page==='checkin')render();msg($('#m'),(type==='IN'?'เช็คอิน':'เช็คเอาท์')+' สำเร็จ เวลา '+r.time+' น.'+(r.late?' · '+r.late:''),true)},50)}
       else msg(m,r.error,false)}catch(e){msg(m,'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง',false)}busy=false;document.querySelectorAll('[data-t]').forEach(b=>b.disabled=false)},
     e=>{msg(m,e.code===1?'ไม่ได้อนุญาตให้เข้าถึงตำแหน่ง — ไปที่ ตั้งค่า > LINE > ตำแหน่ง แล้วเลือก “ขณะใช้งาน”':'หาตำแหน่งไม่ได้ ลองใหม่ในที่โล่งหรือใกล้หน้าต่าง',false);busy=false;document.querySelectorAll('[data-t]').forEach(b=>b.disabled=false)},{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
 function vLeave(a){
