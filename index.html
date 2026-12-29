@@ -26,7 +26,7 @@ textarea{min-height:80px}input[type=checkbox]{width:22px;min-height:22px;vertica
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}th{color:var(--mut);font-weight:500;font-size:13px}
 .pill{display:inline-block;font-size:12.5px;border-radius:99px;padding:0 9px;border:1px solid var(--line)}.pill.APPROVED{background:var(--gold);color:#111;border-color:var(--gold)}.pill.REJECTED{color:var(--red);border-color:var(--red)}
 nav{position:fixed;left:0;right:0;bottom:0;background:#000;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
-nav button{background:none;border:0;border-radius:0;color:var(--mut);font-size:13px;min-height:60px}nav button.on{color:var(--gold);font-weight:600;border-top:2px solid var(--gold)}
+nav button{background:none;border:0;border-radius:0;color:var(--mut);font-size:13px;min-height:60px;padding:0 2px;white-space:nowrap;letter-spacing:-.01em}nav button.on{color:var(--gold);font-weight:600;border-top:2px solid var(--gold)}
 .hide{display:none}
 .mt .ss{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:10px;margin-bottom:8px;background:#222;font-size:19px;font-weight:600}
 .mt .ss.late{background:#3a1c1c}.tg{align-self:flex-start;font-size:14px;font-weight:500;padding:2px 10px;border-radius:99px}
@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </style></head><body>
 <header><b>KHUNPON WORK</b><h1 id="hello">กำลังโหลด…</h1><div class="mut sm" id="sub"></div></header>
 <main id="app"><div class="msg" id="boot"></div></main>
-<nav id="nav" class="hide"><button data-p="checkin">เช็คอิน</button><button data-p="leave">ขอลา</button><button data-p="ot">ขอ OT</button><button data-p="fix">แก้เวลา</button><button data-p="my">ของฉัน</button></nav>
+<nav id="nav" class="hide"><button data-p="checkin">เช็คอิน</button><button data-p="leave">ขอลา</button><button data-p="ot">ขอ OT</button><button data-p="fix">แก้เวลา</button><button data-p="adv" class="hide">เบิกเงิน</button><button data-p="my">ของฉัน</button></nav>
 <script>
 (function(){
 const CFG=window.KW_CFG||{};const $=s=>document.querySelector(s);
@@ -62,8 +62,8 @@ function render(){
     $('#f').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));o.consent=!!o.consent;const r=await call('register',o);msg($('#m'),r.ok?r.msg:r.error,r.ok);if(r.ok)setTimeout(load,800)};return}
   $('#nav').classList.remove('hide');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
   $('#hello').textContent='สวัสดี '+(ME.emp.nick||ME.emp.name);$('#sub').textContent=ME.emp.coName+' · '+ME.emp.id+(ME.emp.inOnly?' · '+(ME.emp.dept||''):' · กะ '+ME.emp.shift);
-  const nf=!!ME.emp.noFix;document.querySelector('nav [data-p=fix]').classList.toggle('hide',nf);$('#nav').style.gridTemplateColumns='repeat('+(nf?4:5)+',1fr)';if(nf&&page==='fix')page='checkin';
-  ({checkin:ME.emp.inOnly?vCheckMT:vCheck,leave:vLeave,ot:vOT,fix:vFix,my:vMy}[page]||vCheck)(a)}
+  const nf=!!ME.emp.noFix,ad=!!ME.emp.adv;document.querySelector('nav [data-p=fix]').classList.toggle('hide',nf);document.querySelector('nav [data-p=adv]').classList.toggle('hide',!ad);$('#nav').style.gridTemplateColumns='repeat('+(4+(nf?0:1)+(ad?1:0))+',1fr)';if(nf&&page==='fix')page='checkin';if(!ad&&page==='adv')page='checkin';
+  ({checkin:ME.emp.inOnly?vCheckMT:vCheck,leave:vLeave,ot:vOT,adv:vAdv,fix:vFix,my:vMy}[page]||vCheck)(a)}
 function vCheck(a){
   a.innerHTML=`<div class="card"><div class="mut sm" id="date"></div><div class="clock" id="clk">--:--</div><div class="sm mut" style="margin-top:6px">${ME.site?'จุดเช็คอิน: '+esc(ME.site.name)+' · รัศมี '+ME.site.radius+' ม.':'<span class="red">ยังไม่ได้กำหนดจุดเช็คอิน — แจ้ง HR</span>'}</div>
   <div class="big"><button class="p big2" data-t="IN">เช็คอิน<br><span class="sm">เข้างาน</span></button><button class="out big2" data-t="OUT">เช็คเอาท์<br><span class="sm">ออกงาน</span></button></div><div class="msg" id="m"></div></div>
@@ -120,10 +120,26 @@ function vOT(a){
   const calc=()=>{const d=hm(f.te.value)-hm(f.ts.value);$('#oh').textContent=isNaN(d)?'—':d>0?(Math.round(d/60*100)/100)+' ชม.':'เวลาสิ้นสุดต้องหลังเวลาเริ่ม'};f.addEventListener('input',calc);f.addEventListener('change',calc);
   f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const o=Object.fromEntries(new FormData(f));const r=await call('ot',o).catch(()=>({ok:false,error:'เชื่อมต่อไม่สำเร็จ'}));busy=false;
     msg($('#m'),r.ok?r.msg+(r.warnings&&r.warnings.length?'\nหมายเหตุ: '+r.warnings.join(' · '):''):r.error,r.ok);if(r.ok){f.reset();f.date.value=ymd(new Date());$('#oh').textContent='—';ME=await call('me')}}}
+async function vAdv(a){
+  a.innerHTML='<div class="card mut">กำลังคำนวณยอดที่เบิกได้…</div>';
+  const c=await call('advq').catch(()=>({ok:false,error:'เชื่อมต่อไม่สำเร็จ'}));if(page!=='adv')return;
+  if(!c.ok){a.innerHTML='<div class="msg err">'+esc(c.error)+'</div>';return}
+  const fm=n=>Number(n||0).toLocaleString('th-TH');
+  const last=c.last?'เบิกล่าสุด '+thD(c.last.at)+' · '+fm(c.last.amount)+' บาท (ถึงวันที่ '+thD(c.last.to)+')':'ยังไม่เคยเบิก';
+  const list=c.items.map(x=>'<tr><td>'+thD(x.d)+'</td><td>'+(x.k==='leave'?esc(x.t||'ลา')+(x.u<1?' (ครึ่งวัน)':''):'ทำงาน')+'</td><td class="n">'+fm(x.v)+'</td></tr>').join('');
+  const sk=c.skipped.length?'<div class="msg err" style="display:block">ยังไม่นับ '+c.skipped.length+' วัน: '+c.skipped.map(x=>thD(x.d)+' ('+esc(x.why)+')').join(', ')+'</div>':'';
+  let act;
+  if(c.pending)act='<div class="done" style="background:#2a2418;color:var(--gold)">มีคำขอเบิก '+fm(c.pending.amount)+' บาท รอ '+esc(c.pending.waiting||'')+' อนุมัติ</div>';
+  else if(c.amount>0)act='<button class="p" id="go" style="width:100%;min-height:60px;font-size:19px;margin-top:10px">ขอเบิก '+fm(c.amount)+' บาท</button>';
+  else act='<p class="mut">ยังไม่มีวันทำงานที่เบิกได้</p>';
+  a.innerHTML=`<div class="card"><div class="mut sm">${esc(last)}</div><div style="margin-top:10px" class="mut sm">ยอดที่เบิกได้ตอนนี้</div><div class="clock" style="font-size:46px">${fm(c.amount)} <span style="font-size:20px">บาท</span></div><div class="sm mut">${c.units} วัน × ${fm(c.wage)} บาท/วัน · นับวันที่มีเวลาเข้า-ออกครบ และวันลาที่ได้ค่าจ้าง</div>${act}<div class="msg" id="m"></div></div>${sk}
+  ${list?'<div class="card"><b>รายการวันที่นับ</b><table><tr><th>วันที่</th><th>รายการ</th><th class="n">บาท</th></tr>'+list+'</table></div>':''}
+  <p class="sm mut">ยอดเบิกยังไม่หักประกันสังคม · หักตอนสรุปค่าจ้างสิ้นเดือน</p>`;
+  const g=$('#go');if(g)g.onclick=async()=>{if(busy)return;busy=true;g.disabled=true;const r=await call('adv',{amount:c.amount}).catch(()=>({ok:false,error:'เชื่อมต่อไม่สำเร็จ'}));busy=false;msg($('#m'),r.ok?r.msg:r.error,r.ok);if(r.ok){ME=await call('me');setTimeout(()=>{if(page==='adv')vAdv(a)},1200)}else g.disabled=false}}
 function vMy(a){
   const B=ME.bal.filter(b=>['sick','biz','bizu','vac','kal','carry'].indexOf(b.k)>=0);
   a.innerHTML=`<div class="card"><b>วันลาปีนี้</b><table><tr><th>ประเภท</th><th class="n">ใช้</th><th class="n">รอ</th><th class="n">คงเหลือ</th></tr>${B.map(b=>`<tr><td>${esc(b.n)}${b.el?`<div class="red sm">${esc(b.el)}</div>`:''}</td><td class="n">${b.used}</td><td class="n">${b.pend||''}</td><td class="n"><b>${b.left==null?'—':b.left}</b>${b.q!=null&&b.k!=='carry'?' / '+b.q:''}</td></tr>`).join('')}</table></div>
-  <div class="card"><b>คำขอล่าสุด</b>${ME.reqs.length?`<table>${ME.reqs.map(r=>`<tr><td>${r.kind==='OT'?'OT<br><span class="sm mut">'+thD(r.from)+' '+esc(r.tin)+'–'+esc(r.tout)+' · '+esc(r.hrs)+' ชม.</span>':r.kind==='LEAVE'?esc(r.typeName)+'<br><span class="sm mut">'+thD(r.from)+(r.to&&r.to!==r.from?' – '+thD(r.to):'')+' · '+esc(r.days)+' วัน</span>':'แก้เวลา<br><span class="sm mut">'+thD(r.date)+' เข้า '+esc(r.tin||'—')+' ออก '+esc(r.tout||'—')+'</span>'}${r.note?'<div class="sm">เหตุผล: '+esc(r.note)+'</div>':''}</td><td><span class="pill ${esc(r.status)}">${esc(ST[r.status]||r.status)}</span>${r.waiting?'<div class="sm mut">รอ '+esc(r.waiting)+'</div>':''}${r.status==='PENDING'?`<div><button class="s" data-c="${esc(r.id)}">ยกเลิก</button></div>`:''}</td></tr>`).join('')}</table>`:'<p class="mut sm">ยังไม่มีคำขอ</p>'}<div class="msg" id="m"></div></div>`;
+  <div class="card"><b>คำขอล่าสุด</b>${ME.reqs.length?`<table>${ME.reqs.map(r=>`<tr><td>${r.kind==='ADV'?'เบิกเงิน<br><span class="sm mut">'+thD(r.from)+' – '+thD(r.to)+' · '+esc(r.days)+' วัน · '+Number(r.amount||0).toLocaleString('th-TH')+' บาท</span>':r.kind==='OT'?'OT<br><span class="sm mut">'+thD(r.from)+' '+esc(r.tin)+'–'+esc(r.tout)+' · '+esc(r.hrs)+' ชม.</span>':r.kind==='LEAVE'?esc(r.typeName)+'<br><span class="sm mut">'+thD(r.from)+(r.to&&r.to!==r.from?' – '+thD(r.to):'')+' · '+esc(r.days)+' วัน</span>':'แก้เวลา<br><span class="sm mut">'+thD(r.date)+' เข้า '+esc(r.tin||'—')+' ออก '+esc(r.tout||'—')+'</span>'}${r.note?'<div class="sm">เหตุผล: '+esc(r.note)+'</div>':''}</td><td><span class="pill ${esc(r.status)}">${esc(ST[r.status]||r.status)}</span>${r.waiting?'<div class="sm mut">รอ '+esc(r.waiting)+'</div>':''}${r.status==='PENDING'?`<div><button class="s" data-c="${esc(r.id)}">ยกเลิก</button></div>`:''}</td></tr>`).join('')}</table>`:'<p class="mut sm">ยังไม่มีคำขอ</p>'}<div class="msg" id="m"></div></div>`;
   a.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const r=await call('cancel',{id:b.dataset.c});msg($('#m'),r.ok?r.msg:r.error,r.ok);if(r.ok){ME=await call('me');render()}})}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{page=b.dataset.p;render();scrollTo(0,0)});
 liff.init({liffId:CFG.liffId}).then(()=>{
