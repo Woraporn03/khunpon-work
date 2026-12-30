@@ -90,8 +90,9 @@ function vCheckMT(a){
     return '<div class="ss'+(t&&tm(t)>tm(x[0])?' late':'')+'"><span>ครั้งที่ '+(i+1)+' · '+esc(t||x[0])+'</span>'+tag+'</div>'}).join('');
   let act;
   if(!S.length)act='<div class="mut" style="margin:10px 0">'+(ME.sched&&ME.sched.off?'วันนี้เป็นวันหยุด':'วันนี้ไม่มีเวลาสอน')+'</div><button class="p go" data-t="IN">Check in</button>';
-  else if(got.slice(0,S.length).every(Boolean))act='<div class="done">เช็คอินครบ '+S.length+' ครั้งแล้ววันนี้</div>';
-  else if(got[cur])act=cur<S.length-1?'<div class="done" style="background:#2a2418;color:var(--gold)">เช็คอินครั้งที่ '+(cur+1)+' แล้ว · ครั้งที่ '+(cur+2)+' กดได้ตั้งแต่ '+pad(Math.floor(op/60))+':'+pad(op%60)+' น.</div>':'<div class="done">เช็คอินครั้งที่ '+(cur+1)+' แล้ว · วันนี้ไม่มีรอบต่อไป</div>';
+  /* Owner 30/12/2569: หลังเช็คอินสำเร็จ ปุ่มเป็นสีจาง "เช็คอินแล้ว" เหมือนแผนกอื่น */
+  else if(got.slice(0,S.length).every(Boolean))act='<button class="p go" disabled style="opacity:.45">เช็คอินแล้ว · ครบ '+S.length+' ครั้ง<br><span class="sm">ครั้งที่ '+S.length+' · '+esc(got[S.length-1])+' น.</span></button>';
+  else if(got[cur])act='<button class="p go" disabled style="opacity:.45">เช็คอินแล้ว<br><span class="sm">ครั้งที่ '+(cur+1)+' · '+esc(got[cur])+' น.</span></button>'+(cur<S.length-1?'<div class="sm mut" style="margin-top:8px;text-align:center">ครั้งที่ '+(cur+2)+' กดได้ตั้งแต่ '+pad(Math.floor(op/60))+':'+pad(op%60)+' น.</div>':'');
   else act='<button class="p go" data-t="IN">Check in ครั้งที่ '+(cur+1)+'</button>';
   a.innerHTML=`<div class="card mt"><div class="mut" id="date"></div><div class="clock" id="clk">--:--</div><div class="sm mut" style="margin:6px 0 12px">${ME.site?'จุดเช็คอิน: '+esc(ME.site.name)+' · รัศมี '+ME.site.radius+' ม.':'<span class="red">ยังไม่ได้กำหนดจุดเช็คอิน — แจ้ง HR</span>'}</div>${rowsH}${act}<div class="msg" id="m"></div></div>`;
   const tick=()=>{const d=new Date();const c=$('#clk');if(!c)return clearInterval(window._t);c.textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('#date').textContent=d.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})};tick();clearInterval(window._t);window._t=setInterval(tick,5000);
