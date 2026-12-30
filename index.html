@@ -81,7 +81,7 @@ function vCheck(a){
   const tick=()=>{const d=new Date();const c=$('#clk');if(!c)return clearInterval(window._t);c.textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('#date').textContent=d.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})};tick();clearInterval(window._t);window._t=setInterval(tick,5000);
   a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>doCheck(b.dataset.t))}
 function vCheckMT(a){
-  const tm=v=>{const p=String(v||'').split(':');return (+p[0])*60+(+p[1])},S=(ME.sched&&ME.sched.sessions)||[],op=S.length>1?tm(S[1][0])-120:1e9;
+  const tm=v=>{const p=String(v||'').split(':');return (+p[0])*60+(+p[1])},S=(ME.sched&&ME.sched.sessions)||[],op=S.length>1?tm(S[1][0])-30:1e9;/* Owner 30/12/2569: ครั้งที่ 2 กดล่วงหน้าได้ไม่เกิน 30 นาที */
   const ins=ME.today.filter(x=>x.ok&&x.type==='IN').map(x=>x.t),got=[null,null];ins.forEach(t=>{const k=tm(t)>=op?1:0;if(!got[k])got[k]=t});
   const d=new Date(),nm=d.getHours()*60+d.getMinutes(),cur=nm>=op?1:0;
   const rowsH=S.map((x,i)=>{const t=got[i];let tag;
